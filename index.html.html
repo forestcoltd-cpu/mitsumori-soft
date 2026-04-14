@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>建築見積ソフト V2</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --primary:#2255a4;--primary-d:#1a4080;--primary-l:#ddeeff;
+  --cat-bg:#1a6e3a;--cat-fg:#fff;--cat-bd:#14572e;
+  --sub-bg:#e8f4ec;--sub-fg:#145228;
+  --border:#b8c8d8;--border-l:#d8e4f0;
+  --bg:#f0f4fa;--bg-grid:#fff;
+  --text:#1a2a3a;--text-m:#4a5a6a;--text-l:#7a8a9a;
+  --inp-bg:#fffff8;--inp-sell:#f0f5ff;
+  --toolbar:#2c3e50;
+  --danger:#c0392b;--success:#27ae60;
+  --shadow:0 2px 8px rgba(0,0,0,.12);
+}
+body{font-family:'メイリオ',Meiryo,'Hiragino Sans','MS PGothic',sans-serif;font-size:12px;background:var(--bg);color:var(--text)}
+
+/* ========== TOOLBAR ========== */
+#toolbar{
+  position:sticky;top:0;z-index:200;
+  background:var(--toolbar);padding:7px 14px;
+  display:flex;align-items:center;gap:8px;
+  box-shadow:0 2px 8px rgba(0,0,0,.35);
+}
+#toolbar .app-title{color:#fff;font-size:14px;font-weight:bold;letter-spacing:1px;margin-right:12px;white-space:nowrap}
+.tb-sep{width:1px;height:22px;background:rgba(255,255,255,.25);margin:0 4px}
+.tbtn{
+  padding:5px 12px;border:1px solid rgba(255,255,255,.3);border-radius:4px;
+  cursor:pointer;font-size:11px;font-family:inherit;font-weight:500;
+  background:rgba(255,255,255,.12);color:#fff;transition:all .15s;white-space:nowrap;
+}
+.tbtn:hover{background:rgba(255,255,255,.25)}
+.tbtn-green{background:#27ae60;border-color:#219a52}
+.tbtn-green:hover{background:#219a52}
+.tbtn-orange{background:#e67e22;border-color:#d35400}
+.tbtn-orange:hover{background:#d35400}
+.tbtn-blue{background:var(--primary);border-color:var(--primary-d)}
+.tbtn-blue:hover{background:var(--primary-d)}
+.tbtn-red{background:var(--danger);border-color:#a93226}
+.tbtn-red:hover{background:#a93226}
+
+/* ========== LAYOUT ========== */
+#layout{display:flex;height:calc(100vh - 42px - 40px);overflow:hidden}
+
+/* ========== SIDEBAR ========== */
+#sidebar{
+  width:240px;min-width:200px;max-width:260px;
+  background:#fff;border-right:2px solid var(--border);
+  overflow-y:auto;flex-shrink:0;
+  display:flex;flex-direction:column;
+  transition:width .2s, min-width .2s, opacity .2s;
+}
+#sidebar.hidden{
+  width:0!important;min-width:0!important;max-width:0!important;
+  overflow:hidden;opacity:0;border-right:none;
+}
+#sidebarToggle{
+  font-size:16px;padding:4px 8px;line-height:1;
+  background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);
+  color:#fff;border-radius:4px;cursor:pointer;transition:background .15s;
+}
+#sidebarToggle:hover{background:rgba(255,255,255,.3)}
+.sb-section{border-bottom:1px solid var(--border-l)}
+.sb-title{
+  background:var(--primary);color:#fff;
+  padding:7px 12px;font-size:11px;font-weight:bold;letter-spacing:.5px;
+  display:flex;align-items:center;gap:6px;
+}
+.sb-body{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.fld{display:flex;flex-direction:column;gap:3px}
+.fld label{font-size:10px;color:var(--text-l);font-weight:600}
+.fld input,.fld select{
+  border:1px solid var(--border);border-radius:3px;
+  padding:5px 7px;font-size:11px;font-family:inherit;color:var(--text);
+}
+.fld input:focus,.fld select:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 2px rgba(34,85,164,.1)}
+.fld-row{display:flex;gap:8px}
+.fld-row .fld{flex:1}
+.fld input[type=number]{text-align:right}
+
+/* sidebar totals */
+.sb-total-tbl{width:100%;border-collapse:collapse}
+.sb-total-tbl tr td{padding:5px 6px;border-bottom:1px solid var(--border-l);font-size:11px}
+.sb-total-tbl .lbl{color:var(--text-m)}
+.sb-total-tbl .val{text-align:right;font-weight:500;white-space:nowrap}
+.sb-total-tbl .grand-row td{background:var(--primary-l);font-weight:bold;font-size:13px;border-top:2px solid var(--primary)}
+.sb-total-tbl .grand-row .val{color:var(--primary);font-size:14px}
+
+/* ========== GRID AREA ========== */
+#gridWrap{flex:1;overflow:auto;position:relative;background:var(--bg)}
+#gridInner{min-width:900px;padding:0}
+
+/* Main grid table */
+#gridTable{width:100%;border-collapse:collapse;border-spacing:0}
+
+/* Sticky column header */
+.grid-thead tr th{
+  position:sticky;top:0;z-index:50;
+  background:#2c3e50;color:#fff;
+  padding:6px 6px;border-right:1px solid rgba(255,255,255,.15);
+  font-size:10px;font-weight:600;text-align:center;white-space:nowrap;
+  user-select:none;
+}
+.grid-thead tr th:last-child{border-right:none}
+.th-no{width:38px}
+.th-desc{min-width:180px;text-align:left!important}
+.th-spec{min-width:100px;text-align:left!important}
+.th-unit{width:52px}
+.th-qty{width:70px}
+.th-cp{width:86px}
+.th-ca{width:86px}
+.th-sp{width:86px}
+.th-sa{width:90px}
+.th-act{width:70px}
+
+/* Sub-header for 原価/売価 */
+.th-cost{background:#d35400!important;font-size:9px}
+.th-sell{background:#1a5fa0!important;font-size:9px}
+.th-group-cost{background:#a04000!important;color:#fff;text-align:center;font-size:9px}
+.th-group-sell{background:#1a3f6a!important;color:#fff;text-align:center;font-size:9px}
+
+/* ---- CATEGORY ROW ---- */
+tr.row-cat td{
+  background:var(--cat-bg);color:var(--cat-fg);
+  padding:0;border-bottom:1px solid var(--cat-bd);border-right:none;
+}
+tr.row-cat .cat-cell{
+  display:flex;align-items:center;gap:6px;padding:6px 10px;
+}
+.cat-num{
+  min-width:22px;height:22px;background:rgba(255,255,255,.2);
+  border-radius:11px;display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:bold;flex-shrink:0;
+}
+.cat-name-inp{
+  flex:1;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,.4);
+  color:#fff;font-family:inherit;font-size:13px;font-weight:bold;
+  padding:2px 4px;min-width:120px;
+}
+.cat-name-inp:focus{outline:none;border-bottom-color:#fff}
+.cat-name-inp::placeholder{color:rgba(255,255,255,.5)}
+.cat-btns{display:flex;gap:4px;margin-left:auto}
+.cat-btn{
+  background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);
+  color:#fff;border-radius:3px;padding:2px 7px;cursor:pointer;
+  font-size:10px;font-family:inherit;
+}
+.cat-btn:hover{background:rgba(255,255,255,.28)}
+.cat-btn-red{background:rgba(220,50,50,.5)!important}
+.cat-btn-red:hover{background:rgba(220,50,50,.75)!important}
+.drag-h{cursor:grab;font-size:16px;color:rgba(255,255,255,.5);padding:0 2px;user-select:none}
+.drag-h:active{cursor:grabbing}
+.mv-btns{display:flex;flex-direction:column;gap:1px}
+.mv-btn{
+  background:rgba(255,255,255,.15);border:none;color:#fff;
+  cursor:pointer;font-size:8px;padding:1px 4px;line-height:1.2;
+  border-radius:2px;
+}
+.mv-btn:hover{background:rgba(255,255,255,.3)}
+
+/* ---- SUBTOTAL ROW ---- */
+tr.row-sub td{
+  background:var(--sub-bg);color:var(--sub-fg);
+  padding:4px 8px;font-size:11px;font-weight:600;
+  border-bottom:1px solid #b0d4b8;
+}
+.sub-lbl{text-align:right;padding-right:6px}
+.sub-val{text-align:right;font-size:12px;padding-right:8px}
+
+/* ---- ITEM ROW ---- */
+tr.row-item td{
+  background:#fff;border-bottom:1px solid var(--border-l);
+  border-right:1px solid var(--border-l);padding:2px 3px;
+  vertical-align:middle;
+}
+tr.row-item:hover td{background:#f8fbff}
+tr.row-item td:last-child{border-right:none}
+.td-no{text-align:center;color:var(--text-l);font-size:10px;width:38px}
+.td-inp{
+  width:100%;border:none;background:transparent;
+  font-family:inherit;font-size:12px;padding:3px 5px;
+}
+.td-inp:focus{outline:1px solid var(--primary);border-radius:2px;background:#fff}
+.td-num-inp{
+  width:100%;border:none;background:var(--inp-bg);
+  font-family:inherit;font-size:12px;padding:3px 5px;text-align:right;
+  border-radius:2px;
+}
+.td-num-inp:focus{outline:1px solid var(--primary);background:#ffffee}
+.td-cost-inp{
+  width:100%;border:none;background:#fffbf5;
+  font-family:inherit;font-size:12px;padding:3px 5px;text-align:right;
+  border-radius:2px;
+}
+.td-cost-inp:focus{outline:1px solid #d35400;background:#fff8ee}
+.td-sell-inp{
+  width:100%;border:none;background:var(--inp-sell);
+  font-family:inherit;font-size:12px;padding:3px 5px;text-align:right;
+  border-radius:2px;
+}
+.td-sell-inp:focus{outline:1px solid #1a5fa0;background:#eaf0ff}
+.td-del-btn{
+  background:none;border:none;cursor:pointer;color:#ddd;
+  font-size:14px;line-height:1;padding:2px 4px;display:block;margin:0 auto;
+}
+.td-del-btn:hover{color:var(--danger)}
+.td-unit-sel{
+  width:56px;border:none;background:transparent;
+  font-family:inherit;font-size:12px;padding:2px 2px;
+  text-align:center;cursor:pointer;color:var(--text);
+}
+.td-unit-sel:focus{outline:1px solid var(--primary);border-radius:2px;background:#fff}
+.td-cost{background:#fffbf5!important}
+.td-sell{background:#f5f8ff!important}
+
+/* row-item alt color */
+tr.row-item:nth-child(4n+1) td{background:#fdfdff}
+
+/* ========== BOTTOM STATUS BAR ========== */
+#statusBar{
+  position:fixed;bottom:0;left:0;right:0;
+  background:#1a2535;color:#fff;
+  padding:0 16px;
+  display:flex;align-items:center;
+  z-index:300;height:40px;
+  box-shadow:0 -3px 10px rgba(0,0,0,.4);
+  border-top:2px solid #2255a4;
+  font-size:11px;
+  overflow:hidden;
+}
+.sb-item{display:flex;align-items:center;gap:5px;padding:0 10px;border-right:1px solid #2d4060;white-space:nowrap}
+.sb-item:last-child{border-right:none}
+.sb-lbl{color:#8899bb;font-size:10px}
+.sb-val{font-weight:bold;font-size:12px;color:#ddeeff}
+#sb-profit{color:#3de87a!important}
+#sb-prate{color:#ffcc44!important}
+#sb-grand{color:#fff176!important;font-size:13px!important}
+
+/* ---- TOTALS ROW ---- */
+tr.row-grand td{
+  background:#1a3f6a;color:#fff;
+  padding:7px 10px;font-weight:bold;font-size:12px;
+  border-bottom:none;
+}
+tr.row-grand .val{text-align:right;font-size:15px;padding-right:10px}
+tr.row-tax td{background:#eef3fa;color:var(--text-m);padding:5px 10px;font-size:11px}
+tr.row-tax .val{text-align:right;padding-right:10px}
+.add-item-row td{
+  background:#f8fbff;padding:6px 10px;
+  border-bottom:2px solid var(--border-l);text-align:center;
+}
+
+/* ========== EMPTY STATE ========== */
+.empty-row td{text-align:center;padding:40px;color:var(--text-l);background:#f9fbfd}
+
+/* ========== MODALS ========== */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center}
+.overlay.open{display:flex}
+.modal{background:#fff;border-radius:8px;width:480px;max-width:95vw;max-height:90vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.modal-hd{background:var(--primary);color:#fff;padding:13px 18px;border-radius:8px 8px 0 0;display:flex;justify-content:space-between;align-items:center}
+.modal-hd h3{font-size:14px}
+.modal-x{background:none;border:none;color:#fff;font-size:20px;cursor:pointer;opacity:.8;line-height:1}
+.modal-x:hover{opacity:1}
+.modal-body{padding:18px}
+.modal-ft{padding:12px 18px;border-top:1px solid var(--border-l);display:flex;justify-content:flex-end;gap:8px}
+.mbtn{padding:7px 16px;border:none;border-radius:4px;cursor:pointer;font-size:12px;font-family:inherit;font-weight:500}
+.mbtn-primary{background:var(--primary);color:#fff}
+.mbtn-primary:hover{background:var(--primary-d)}
+.mbtn-cancel{background:#ecf0f1;color:var(--text-m);border:1px solid var(--border)}
+.mbtn-cancel:hover{background:#dde4ea}
+.m-fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.m-full{grid-column:1/-1}
+
+/* 単位管理モーダル */
+.unit-list{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0}
+.unit-tag{
+  display:flex;align-items:center;gap:4px;
+  background:#e8f0fe;border:1px solid #b0c4f8;border-radius:16px;
+  padding:3px 10px;font-size:12px;color:#1a3a7a;
+}
+.unit-tag-del{
+  background:none;border:none;cursor:pointer;color:#aaa;
+  font-size:14px;line-height:1;padding:0 0 0 2px;
+}
+.unit-tag-del:hover{color:var(--danger)}
+.unit-add-row{display:flex;gap:8px;margin-top:10px}
+.unit-add-row input{
+  flex:1;border:1px solid var(--border);border-radius:4px;
+  padding:6px 10px;font-size:13px;font-family:inherit;
+}
+.unit-add-row input:focus{outline:none;border-color:var(--primary)}
+
+/* ========== TOAST ========== */
+.toast{
+  position:fixed;bottom:20px;right:20px;
+  background:#2c3e50;color:#fff;
+  padding:10px 18px;border-radius:6px;font-size:12px;
+  box-shadow:0 4px 16px rgba(0,0,0,.25);z-index:9999;
+  opacity:0;transform:translateY(12px);transition:all .25s;pointer-events:none;
+}
+.toast.show{opacity:1;transform:translateY(0)}
+
+/* ========== PRINT PREVIEW ========== */
+#previewOverlay{
+  display:none;position:fixed;inset:0;background:#505050;
+  z-index:2000;overflow-y:auto;
+}
+#previewOverlay.open{display:block}
+.pv-bar{
+  position:sticky;top:0;background:#2c2c2c;
+  padding:9px 18px;display:flex;align-items:center;gap:8px;
+  z-index:10;box-shadow:0 2px 8px rgba(0,0,0,.4);
+}
+.pv-bar span{color:#ccc;font-size:13px;margin-right:8px}
+#pvContent{display:flex;flex-direction:column;align-items:center;gap:16px;padding:20px 20px 40px}
+
+/* ========== PRINT PAGES ========== */
+.p-page{
+  width:210mm;min-height:297mm;
+  padding:12mm 14mm 14mm;
+  background:#fff;
+  font-family:'MS Mincho','ＭＳ 明朝','Hiragino Mincho Pro',serif;
+  color:#111;
+  position:relative;
+  box-sizing:border-box;
+}
+#pvContent .p-page{box-shadow:0 4px 24px rgba(0,0,0,.45)}
+
+/* --- 御見積書 外枠 --- */
+.cv-wrap{
+  border:2px solid #22457a;
+  padding:10mm 12mm;
+  min-height:265mm;
+  display:flex;flex-direction:column;
+}
+/* --- ページヘッダー (No. / タイトル / Page.) --- */
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:6mm}
+.ph-no{font-size:8.5pt;min-width:50px}
+.ph-title{flex:1;text-align:center;font-size:18pt;font-weight:bold;letter-spacing:8px}
+.ph-title span{border-bottom:2px solid #111;padding:0 6mm 1mm}
+.ph-page{font-size:8.5pt;white-space:nowrap;min-width:60px;text-align:right}
+/* --- 御見積書 本文 --- */
+.cv-client-row{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8mm}
+.cv-client{font-size:12pt;font-weight:bold;border-bottom:2px solid #111;padding-bottom:1mm;padding-right:10mm}
+.cv-date{font-size:9.5pt;letter-spacing:3px}
+.cv-greeting{font-size:10pt;margin:0 0 10mm 2mm}
+.cv-amount-box{
+  background:#cce8ff;border:1px solid #5599cc;
+  padding:4mm 8mm;margin:0 10% 4mm;
+  font-size:14pt;font-weight:bold;letter-spacing:1px;
+}
+.cv-amount-sub{margin:0 10% 0;font-size:9.5pt;line-height:2.4;padding-left:2mm}
+.cv-amount-sub table{border:none;border-collapse:collapse}
+.cv-amount-sub td{padding:0 8px 0 0;border:none}
+.cv-bottom{display:flex;justify-content:space-between;margin-top:auto;padding-top:6mm;align-items:flex-start}
+.cv-proj{font-size:9pt;line-height:2.5}
+.cv-co{text-align:right;font-size:9pt;line-height:1.9}
+.cv-co-name{font-size:15pt;font-weight:bold;margin-bottom:1mm}
+.cv-stamp-row{display:flex;justify-content:flex-end;margin-top:3mm}
+.cv-stamp{border:1px solid #777;width:18mm;height:18mm;display:flex;align-items:center;justify-content:center;font-size:9pt}
+
+/* --- 内訳書・明細書 共通テーブル --- */
+.pt{width:100%;border-collapse:collapse;font-size:8.5pt;border:1px solid #4477aa}
+.pt th{
+  background:#a8d0f0;color:#111;padding:4px 5px;
+  text-align:center;border:1px solid #5588bb;
+  font-size:8.5pt;font-weight:bold;white-space:nowrap;
+}
+.pt td{padding:3px 6px;border:1px solid #aaccee;font-size:8.5pt}
+.pt tbody tr.pr-odd td{background:#fff}
+.pt tbody tr.pr-even td{background:#ddf0ff}
+/* 工種ヘッダー行（明細書）*/
+.pt tr.r-kou td{background:#fff!important;font-weight:bold;font-size:9pt}
+/* 工種合計行 */
+.pt tr.r-sub td{background:#ddf0ff!important;font-weight:bold}
+/* 内訳書【合計】行 */
+.pt tr.r-total td{background:#ddf0ff!important;font-weight:bold}
+/* スペーサー */
+.pt tr.r-sp td{background:#fff!important;border-left:1px solid #aaccee;border-right:1px solid #aaccee;border-top:none;border-bottom:none;height:5mm}
+/* 次頁へ続く */
+.pt tr.r-next td{background:#ddf0ff!important;text-align:center}
+.pt .tc{text-align:center}
+.pt .tr{text-align:right}
+.pt .tl{text-align:left}
+.pt .fw{font-weight:bold}
+
+@media print{
+  body>#app{display:none!important}
+  #previewOverlay{display:none!important}
+  .overlay{display:none!important}
+  .toast{display:none!important}
+  #printArea{display:block!important}
+  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  .p-page{page-break-after:always;box-shadow:none!important;margin:0!important}
+  .p-page:last-child{page-break-after:auto}
+  @page{size:A4;margin:0}
+}
+@media screen{#printArea{display:none}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+
+<!-- ============ APP ============ -->
+<div id="app">
+
+<!-- toolbar -->
+<div id="toolbar">
+  <button id="sidebarToggle" onclick="toggleSidebar()" title="サイドバー 表示/非表示">◀</button>
+  <span class="app-title">🏗 建築見積ソフト V2</span>
+  <div class="tb-sep"></div>
+  <button class="tbtn tbtn-green" onclick="addCategory()">＋ 工種追加</button>
+  <button class="tbtn" onclick="addItemToLast()">＋ 行追加</button>
+  <div class="tb-sep"></div>
+  <button class="tbtn tbtn-blue" onclick="applyMarkupAll()">粗利率を全行適用</button>
+  <div class="tb-sep"></div>
+  <button class="tbtn tbtn-green" onclick="openPdfImportModal()" title="PDFから取込">📄 PDF取込</button>
+  <div class="tb-sep"></div>
+  <button class="tbtn" onclick="openUnitModal()">📐 単位管理</button>
+  <button class="tbtn" onclick="openCoModal()">🏢 会社情報</button>
+  <button class="tbtn" onclick="saveData()">💾 保存</button>
+  <button class="tbtn tbtn-orange" onclick="showPreview()">🖨 印刷プレビュー</button>
+</div>
+
+<!-- main layout -->
+<div id="layout">
+
+  <!-- sidebar -->
+  <div id="sidebar">
+    <div class="sb-section">
+      <div class="sb-title">📋 案件情報
+        <button onclick="clearProject()" title="案件情報をクリア" style="margin-left:auto;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:3px;padding:1px 8px;cursor:pointer;font-size:10px;font-family:inherit">🗑 クリア</button>
+      </div>
+      <div class="sb-body">
+        <div class="fld"><label>顧客名</label><input id="customerName" type="text" placeholder="山田　太郎" oninput="sched()"></div>
+        <div class="fld"><label>工事名称</label><input id="projectName" type="text" placeholder="〇〇様邸　新築工事" oninput="sched()"></div>
+        <div class="fld"><label>工事場所</label><input id="location" type="text" placeholder="兵庫県姫路市〇〇" oninput="sched()"></div>
+        <div class="fld"><label>顧客住所</label><input id="customerAddress" type="text" placeholder="〒000-0000 住所" oninput="sched()"></div>
+        <div class="fld"><label>工事概要</label><input id="summary" type="text" placeholder="木造2階建 〇〇㎡" oninput="sched()"></div>
+        <div class="fld-row">
+          <div class="fld"><label>着工日</label><input id="startDate" type="date" oninput="sched()"></div>
+          <div class="fld"><label>竣工予定</label><input id="endDate" type="date" oninput="sched()"></div>
+        </div>
+        <div class="fld"><label>支払条件</label><input id="paymentTerms" type="text" placeholder="着工時30%・完工時70%" oninput="sched()"></div>
+        <div class="fld"><label>備考</label><input id="memo" type="text" placeholder="特記事項" oninput="sched()"></div>
+      </div>
+    </div>
+    <div class="sb-section">
+      <div class="sb-title">⚙ 計算設定</div>
+      <div class="sb-body">
+        <div class="fld-row">
+          <div class="fld"><label>消費税率(%)</label><input id="taxRate" type="number" value="10" min="0" max="100" onchange="recalc();sched()"></div>
+          <div class="fld"><label>粗利率(%)</label><input id="markupRate" type="number" value="30" min="0" max="99" step="0.1" onchange="sched()"></div>
+        </div>
+      </div>
+    </div>
+    <div class="sb-section" style="flex:1">
+      <div class="sb-title">💰 合計</div>
+      <div class="sb-body" style="padding:8px 10px">
+        <table class="sb-total-tbl">
+          <tr><td class="lbl">原価合計</td><td class="val" id="t-cost">¥0</td></tr>
+          <tr><td class="lbl">売価合計（本体）</td><td class="val" id="t-sell">¥0</td></tr>
+          <tr><td class="lbl">消費税 (<span id="t-taxr">10</span>%)</td><td class="val" id="t-tax">¥0</td></tr>
+          <tr class="grand-row"><td class="lbl">御見積金額（税込）</td><td class="val" id="t-grand">¥0</td></tr>
+          <tr><td class="lbl" style="color:#999;font-size:10px">粗利額</td><td class="val" style="font-size:11px" id="t-profit">¥0</td></tr>
+          <tr><td class="lbl" style="color:#999;font-size:10px">粗利率</td><td class="val" style="font-size:11px" id="t-prate">0.0%</td></tr>
+        </table>
+      </div>
+    </div>
+  </div><!-- /sidebar -->
+
+  <!-- grid -->
+  <div id="gridWrap">
+    <div id="gridInner">
+      <table id="gridTable">
+        <thead class="grid-thead">
+          <tr>
+            <th class="th-no">No.</th>
+            <th class="th-desc">内　容　・　品　名</th>
+            <th class="th-spec">仕　様　・　規　格</th>
+            <th class="th-unit">単位</th>
+            <th class="th-qty">数　量</th>
+            <th class="th-cp th-cost" style="width:86px">原価単価 V</th>
+            <th class="th-ca th-cost" style="display:none">原価金額 VQ</th>
+            <th class="th-sp th-sell" style="display:none">売価単価 P</th>
+            <th class="th-sa th-sell" style="width:90px">売価金額 PQ</th>
+            <th style="width:52px">粗　利</th>
+            <th style="width:60px">操　作</th>
+          </tr>
+        </thead>
+        <tbody id="gridBody"></tbody>
+      </table>
+    </div>
+  </div><!-- /grid -->
+
+</div><!-- /layout -->
+
+<!-- ============ BOTTOM STATUS BAR ============ -->
+<div id="statusBar">
+  <span class="sb-item">
+    <span class="sb-lbl">実行金額（原価）</span>
+    <span class="sb-val" id="sb-cost">¥0</span>
+  </span>
+  <span class="sb-item">
+    <span class="sb-lbl">粗利合計</span>
+    <span class="sb-val" id="sb-profit">¥0</span>
+  </span>
+  <span class="sb-item">
+    <span class="sb-lbl">粗利率</span>
+    <span class="sb-val" id="sb-prate">0.00%</span>
+  </span>
+  <span class="sb-item">
+    <span class="sb-lbl">見積合計（売価）</span>
+    <span class="sb-val" id="sb-sell">¥0</span>
+  </span>
+  <span class="sb-item">
+    <span class="sb-lbl">消費税額</span>
+    <span class="sb-val" id="sb-tax">¥0</span>
+  </span>
+  <span class="sb-item" style="flex:1">
+    <span class="sb-lbl">税込合計</span>
+    <span class="sb-val" id="sb-grand">¥0</span>
+  </span>
+</div>
+
+</div><!-- /app -->
+
+
+<!-- ============ PRINT PREVIEW ============ -->
+<div id="previewOverlay">
+  <div class="pv-bar">
+    <span>🖨 印刷プレビュー</span>
+    <button class="tbtn tbtn-orange" onclick="window.print()">印刷する</button>
+    <button class="tbtn" onclick="closePreview()">✕ 閉じる</button>
+  </div>
+  <div id="pvContent"></div>
+</div>
+
+<!-- Print Area -->
+<div id="printArea"></div>
+
+
+<!-- ============ PDF IMPORT MODAL ============ -->
+<div class="overlay" id="pdfImportModal">
+  <div class="modal" style="max-width:680px;width:95%">
+    <div class="modal-hd">
+      <h3>📄 PDF取込 → 見積ソフトへインポート</h3>
+      <button class="modal-x" onclick="closeModal('pdfImportModal')">✕</button>
+    </div>
+    <div class="modal-body" style="max-height:70vh;overflow-y:auto">
+
+      <!-- PDF直接取込 -->
+      <div style="margin-bottom:14px">
+        <div id="pdfDropZone" style="
+          border:2px dashed #aab8cc;border-radius:8px;padding:40px 28px;
+          text-align:center;cursor:pointer;color:#7a8a9a;
+          transition:all .2s;background:#fafcff"
+          onclick="document.getElementById('pdfFileInput').click()"
+          ondragover="event.preventDefault();this.style.background='#e8f0ff';this.style.borderColor='#2255a4'"
+          ondragleave="this.style.background='#fafcff';this.style.borderColor='#aab8cc'"
+          ondrop="onPdfDrop(event)">
+          <div style="font-size:40px">📄</div>
+          <div style="margin-top:10px;font-size:14px;font-weight:bold;color:#2255a4">PDFをここにドラッグ＆ドロップ</div>
+          <div style="font-size:11px;color:#aaa;margin-top:6px">またはクリックしてファイルを選択</div>
+          <div style="font-size:10px;color:#ccc;margin-top:4px">.pdf ファイルに対応</div>
+        </div>
+        <input type="file" id="pdfFileInput" accept=".pdf" style="display:none" onchange="onPdfFileSelect(this)">
+      </div>
+
+      <!-- プレビュー -->
+      <div id="importPreview" style="display:none">
+        <div style="font-weight:bold;color:#2255a4;margin-bottom:8px">👁 STEP 3 ─ 内容確認</div>
+        <div id="importSummary" style="font-size:12px;margin-bottom:8px"></div>
+
+        <!-- エラー報告 -->
+        <div id="importErrors" style="display:none;background:#fff8f0;border:1px solid #f0c050;border-radius:5px;padding:10px;margin-bottom:10px;font-size:11px">
+          <div style="font-weight:bold;color:#c06000;margin-bottom:5px">⚠️ 不明データ（工種未判定）</div>
+          <div id="importErrorList"></div>
+        </div>
+
+        <!-- 工種プレビューテーブル -->
+        <div style="border:1px solid #d8e4f0;border-radius:5px;overflow:hidden;max-height:260px;overflow-y:auto">
+          <table style="width:100%;border-collapse:collapse;font-size:11px">
+            <thead>
+              <tr style="background:#2c3e50;color:#fff;position:sticky;top:0">
+                <th style="padding:6px 8px;text-align:left">工種</th>
+                <th style="padding:6px 8px;text-align:left">品名</th>
+                <th style="padding:6px 4px;text-align:right">数量</th>
+                <th style="padding:6px 4px;text-align:right">原価単価V</th>
+                <th style="padding:6px 4px;text-align:right">売価金額PQ</th>
+              </tr>
+            </thead>
+            <tbody id="importPreviewBody"></tbody>
+          </table>
+        </div>
+
+        <!-- インポートオプション -->
+        <div style="margin-top:12px;padding:10px;background:#f5f8ff;border-radius:5px;font-size:11px">
+          <div style="color:#27ae60;margin-bottom:6px">✅ 既存データは残したまま追加します</div>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+            <input type="checkbox" id="importPjInfo" checked>
+            <span>案件情報（顧客名・工事名等）もインポートする</span>
+          </label>
+        </div>
+      </div>
+
+    </div><!-- /modal-body -->
+    <div class="modal-ft">
+      <button class="mbtn" onclick="closeModal('pdfImportModal')">キャンセル</button>
+      <button class="mbtn mbtn-primary" id="importExecBtn" style="display:none" onclick="execImport()">
+        ✅ インポート実行
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ COMPANY MODAL ============ -->
+<div class="overlay" id="coModal">
+  <div class="modal">
+    <div class="modal-hd"><h3>🏢 会社情報</h3><button class="modal-x" onclick="closeModal('coModal')">✕</button></div>
+    <div class="modal-body">
+      <div class="m-fgrid">
+        <div class="fld m-full"><label>会社名</label><input id="coName" type="text" placeholder="フォレスト株式会社"></div>
+        <div class="fld m-full"><label>代表者名</label><input id="coRep" type="text" placeholder="代表取締役　〇〇　〇〇"></div>
+        <div class="fld m-full"><label>郵便番号・住所</label><input id="coAddr" type="text" placeholder="〒671-2216　姫路市飾西735-1"></div>
+        <div class="fld"><label>TEL</label><input id="coTel" type="text" placeholder="079-267-1006"></div>
+        <div class="fld"><label>FAX</label><input id="coFax" type="text" placeholder="079-267-0992"></div>
+        <div class="fld m-full"><label>Email</label><input id="coEmail" type="text" placeholder="info@forest-ie.net"></div>
+        <div class="fld m-full"><label>建設業許可番号</label><input id="coLic" type="text" placeholder="兵庫県知事許可（般-XX）第XXXXXX号"></div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="mbtn mbtn-primary" onclick="saveCo()">保存</button>
+      <button class="mbtn mbtn-cancel" onclick="closeModal('coModal')">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ UNIT MANAGER MODAL ============ -->
+<div class="overlay" id="unitModal">
+  <div class="modal" style="width:400px">
+    <div class="modal-hd"><h3>📐 単位の管理</h3><button class="modal-x" onclick="closeModal('unitModal')">✕</button></div>
+    <div class="modal-body">
+      <p style="font-size:11px;color:#777;margin-bottom:8px">✕ で削除 ／ 下欄から追加できます</p>
+      <div class="unit-list" id="unitTagList"></div>
+      <div class="unit-add-row">
+        <input type="text" id="unitNewInput" placeholder="新しい単位を入力（例：㎡、冊…）" maxlength="8"
+          onkeydown="if(event.key==='Enter')addUnitFromInput()">
+        <button class="mbtn mbtn-primary" onclick="addUnitFromInput()">＋ 追加</button>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="mbtn mbtn-primary" onclick="closeModal('unitModal');render()">完了</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+
+<!-- ============ SCRIPT ============ -->
+<script>
+'use strict';
+// ─────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────
+const DEFAULT_UNITS = ['式','台','本','個','枚','ヶ所','㎜','m','m2','m3','セット'];
+let S = {
+  co:{ name:'フォレスト株式会社', rep:'', addr:'〒671-2216　姫路市飾西735-1', tel:'079-267-1006', fax:'079-267-0992', email:'', lic:'' },
+  pj:{ customerName:'', customerAddress:'', projectName:'', location:'', summary:'', startDate:'', endDate:'', paymentTerms:'', memo:'' },
+  cfg:{ taxRate:10, markupRate:30 },
+  units: [...DEFAULT_UNITS],
+  cats:[]   // [{id, name, items:[{id,desc,spec,unit,qty,cp,ca,sp,sa}]}]
+};
+let _cid=1, _iid=1, _dragSrc=null, _autoT=null;
+
+// ─────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', ()=>{
+  loadData();
+  if (!S.cats.length) {
+    ['仮設工事','基礎工事','木工事','屋根工事','外壁工事','内装工事','電気・設備工事']
+      .forEach(n => _newCat(n));
+  }
+  render();
+});
+
+// ─────────────────────────────────────────
+// PERSISTENCE
+// ─────────────────────────────────────────
+function saveData(){
+  syncPj();
+  syncCfg();
+  try{ localStorage.setItem('mitsumori_v2', JSON.stringify(S)); }catch(e){}
+  toast('💾 保存しました');
+}
+// フォレスト株式会社 会社情報デフォルト
+const CO_DEFAULT = {
+  name:'フォレスト株式会社',
+  rep:'',
+  addr:'〒671-2216　姫路市飾西735-1',
+  tel:'079-267-1006',
+  fax:'079-267-0992',
+  email:'info@forest-ie.net',
+  lic:''
+};
+function loadData(){
+  try{
+    const r = localStorage.getItem('mitsumori_v2');
+    if(r){ S = JSON.parse(r);
+      S.cats.forEach(c=>{ if(c.id>=_cid)_cid=c.id+1; (c.items||[]).forEach(i=>{ if(i.id>=_iid)_iid=i.id+1; }); });
+    }
+  }catch(e){}
+  // 会社情報が未設定のフィールドはデフォルト値で補完
+  if(!S.co) S.co = {};
+  Object.keys(CO_DEFAULT).forEach(k=>{ if(!S.co[k]) S.co[k]=CO_DEFAULT[k]; });
+  // 単位リストが未保存の場合はデフォルトを使用
+  if(!S.units || !S.units.length) S.units = [...DEFAULT_UNITS];
+  applyPj(); applyCfg();
+}
+function syncPj(){
+  ['customerName','customerAddress','projectName','location','summary','startDate','endDate','paymentTerms','memo']
+    .forEach(k=>{ const el=document.getElementById(k); if(el) S.pj[k]=el.value||''; });
+}
+function syncCfg(){
+  S.cfg.taxRate    = parseFloat(document.getElementById('taxRate').value)||10;
+  S.cfg.markupRate = parseFloat(document.getElementById('markupRate').value)||30;
+}
+function applyPj(){
+  Object.entries(S.pj).forEach(([k,v])=>{ const el=document.getElementById(k); if(el) el.value=v||''; });
+}
+function applyCfg(){
+  document.getElementById('taxRate').value    = S.cfg.taxRate||10;
+  document.getElementById('markupRate').value = S.cfg.markupRate||30;
+}
+function sched(){ clearTimeout(_autoT); _autoT=setTimeout(saveData,2500); }
+
+// ─────────────────────────────────────────
+// CATEGORY
+// ─────────────────────────────────────────
+function _newCat(name){
+  S.cats.push({ id:_cid++, name:name||'新規工種', items:[] });
+}
+function addCategory(name){
+  _newCat(name||'新規工種');
+  render();
+  // 最後の工種入力欄にフォーカス
+  setTimeout(()=>{ const inps=document.querySelectorAll('.cat-name-inp'); if(inps.length) inps[inps.length-1].focus(); }, 80);
+  sched();
+}
+function removeCat(id){
+  if(!confirm('この工種と全明細を削除しますか？')) return;
+  S.cats=S.cats.filter(c=>c.id!==id);
+  render(); recalc(); sched();
+}
+function moveCat(id,d){
+  const i=S.cats.findIndex(c=>c.id===id), n=i+d;
+  if(i<0||n<0||n>=S.cats.length) return;
+  [S.cats[i],S.cats[n]]=[S.cats[n],S.cats[i]];
+  render(); sched();
+}
+function setCatName(id,v){ const c=S.cats.find(c=>c.id===id); if(c){ c.name=v; sched(); } }
+function clearProject(){
+  if(!confirm('案件情報をクリアしますか？\n（明細データは消えません）')) return;
+  S.pj={ customerName:'', customerAddress:'', projectName:'', location:'', summary:'', startDate:'', endDate:'', paymentTerms:'', memo:'' };
+  applyPj(); sched(); toast('🗑 案件情報をクリアしました');
+}
+
+// ─────────────────────────────────────────
+// SIDEBAR TOGGLE
+// ─────────────────────────────────────────
+function toggleSidebar(){
+  const sb=document.getElementById('sidebar');
+  const btn=document.getElementById('sidebarToggle');
+  sb.classList.toggle('hidden');
+  btn.textContent = sb.classList.contains('hidden') ? '▶' : '◀';
+}
+
+// ─────────────────────────────────────────
+// UNIT MANAGER
+// ─────────────────────────────────────────
+function openUnitModal(){
+  renderUnitTags();
+  document.getElementById('unitModal').classList.add('open');
+}
+function renderUnitTags(){
+  const list=document.getElementById('unitTagList');
+  list.innerHTML = S.units.map((u,i)=>`
+    <span class="unit-tag">
+      ${esc(u)}
+      <button class="unit-tag-del" onclick="deleteUnit(${i})" title="削除">✕</button>
+    </span>`).join('');
+}
+function deleteUnit(i){
+  S.units.splice(i,1);
+  renderUnitTags(); sched();
+}
+function addUnitFromInput(){
+  const inp=document.getElementById('unitNewInput');
+  const val=(inp.value||'').trim();
+  if(!val){ inp.focus(); return; }
+  if(S.units.includes(val)){ toast('すでに登録済みです'); inp.value=''; return; }
+  S.units.push(val);
+  inp.value='';
+  renderUnitTags(); sched();
+  toast('✅ 単位「'+val+'」を追加しました');
+}
+
+// ─────────────────────────────────────────
+// ITEM
+// ─────────────────────────────────────────
+function addItem(catId){
+  const c=S.cats.find(c=>c.id===catId); if(!c) return;
+  c.items.push({ id:_iid++, desc:'', spec:'', unit:'式', qty:1, cp:0, ca:0, sp:0, sa:0 });
+  render(); recalc(); sched();
+  // focus last desc
+  setTimeout(()=>{
+    const rows=document.querySelectorAll(`tr[data-cat="${catId}"]`);
+    if(rows.length){ const inp=rows[rows.length-1].querySelector('.td-inp'); if(inp) inp.focus(); }
+  },80);
+}
+function addItemToLast(){
+  if(!S.cats.length){ addCategory(); return; }
+  addItem(S.cats[S.cats.length-1].id);
+}
+function removeItem(catId,itemId){
+  const c=S.cats.find(c=>c.id===catId); if(!c) return;
+  c.items=c.items.filter(i=>i.id!==itemId);
+  render(); recalc(); sched();
+}
+
+function onNum(catId,itemId,field,val){
+  const c=S.cats.find(c=>c.id===catId); if(!c) return;
+  const it=c.items.find(i=>i.id===itemId); if(!it) return;
+  it[field]=parseFloat(val)||0;
+  const mk=parseFloat(document.getElementById('markupRate').value)||0;
+  if(field==='cp'){
+    // 原価単価を直接入力 → 金額を自動計算 (V × Q = VQ)
+    it.ca=Math.round(it.qty*it.cp);
+    const caEl=document.getElementById(`ca_${catId}_${itemId}`);
+    if(caEl) caEl.value=fmtN(it.ca);
+    // 粗利率が設定されていれば売価も自動計算
+    if(mk>0&&mk<100&&it.ca>0){
+      it.sa=Math.round(it.ca/(1-mk/100));
+      it.sp=it.qty>0?it.sa/it.qty:it.sa;
+      const saEl=document.getElementById(`sa_${catId}_${itemId}`);
+      const spEl=document.getElementById(`sp_${catId}_${itemId}`);
+      if(saEl) saEl.value=fmtN(it.sa);
+      if(spEl) spEl.value=fmtN(it.sp);
+    }
+  } else if(field==='ca'){
+    // 原価金額を直接入力 → 単価も更新
+    it.cp=it.qty>0?it.ca/it.qty:it.ca;
+    const cpEl=document.getElementById(`cp_${catId}_${itemId}`);
+    if(cpEl) cpEl.value=fmtN(it.cp);
+    // 粗利率が設定されていれば売価も自動計算
+    if(mk>0&&mk<100&&it.ca>0){
+      it.sa=Math.round(it.ca/(1-mk/100));
+      it.sp=it.qty>0?it.sa/it.qty:it.sa;
+      const saEl=document.getElementById(`sa_${catId}_${itemId}`);
+      const spEl=document.getElementById(`sp_${catId}_${itemId}`);
+      if(saEl) saEl.value=fmtN(it.sa);
+      if(spEl) spEl.value=fmtN(it.sp);
+    }
+  } else if(field==='sp'){
+    // 売価単価を直接入力 → 売価金額を自動計算 (P × Q = PQ)
+    it.sa=Math.round(it.qty*it.sp);
+    const saEl=document.getElementById(`sa_${catId}_${itemId}`);
+    if(saEl) saEl.value=fmtN(it.sa);
+  } else if(field==='sa'){
+    // 売価金額を直接入力 → 単価も更新
+    it.sp=it.qty>0?it.sa/it.qty:it.sa;
+    const spEl=document.getElementById(`sp_${catId}_${itemId}`);
+    if(spEl) spEl.value=fmtN(it.sp);
+  } else if(field==='qty'){
+    // 数量変更 → 単価から金額を再計算
+    if(it.cp>0){ it.ca=Math.round(it.qty*it.cp); }
+    if(it.sp>0){ it.sa=Math.round(it.qty*it.sp); }
+    const cpEl=document.getElementById(`cp_${catId}_${itemId}`);
+    const caEl=document.getElementById(`ca_${catId}_${itemId}`);
+    const spEl=document.getElementById(`sp_${catId}_${itemId}`);
+    const saEl=document.getElementById(`sa_${catId}_${itemId}`);
+    if(cpEl) cpEl.value=fmtN(it.cp);
+    if(caEl) caEl.value=fmtN(it.ca);
+    if(spEl) spEl.value=fmtN(it.sp);
+    if(saEl) saEl.value=fmtN(it.sa);
+  }
+  // 粗利更新
+  updateItemProfit(catId,itemId);
+  updateCatSub(catId); recalc(); sched();
+}
+function updateItemProfit(catId,itemId){
+  const c=S.cats.find(c=>c.id===catId); if(!c) return;
+  const it=c.items.find(i=>i.id===itemId); if(!it) return;
+  const el=document.getElementById(`gp_${catId}_${itemId}`);
+  if(!el) return;
+  const gp=it.sa-it.ca;
+  const rate=it.sa>0?gp/it.sa*100:0;
+  el.textContent=rate.toFixed(1)+'%';
+  el.style.color=gp>=0?'#27ae60':'#c0392b';
+}
+function onText(catId,itemId,field,val){
+  const c=S.cats.find(c=>c.id===catId); if(!c) return;
+  const it=c.items.find(i=>i.id===itemId); if(!it) return;
+  it[field]=val; sched();
+}
+
+function applyMarkupAll(){
+  const mk=parseFloat(document.getElementById('markupRate').value)||0;
+  if(mk<=0||mk>=100){ alert('有効な粗利率（1～99%）を入力してください'); return; }
+  S.cats.forEach(c=>c.items.forEach(it=>{
+    if(it.cp>0){ it.sp=it.cp/(1-mk/100); it.sa=(parseFloat(it.qty)||0)*it.sp; }
+  }));
+  render(); recalc(); toast('粗利率を全行に適用しました'); sched();
+}
+
+// ─────────────────────────────────────────
+// RECALC
+// ─────────────────────────────────────────
+function updateCatSub(catId){
+  const c=S.cats.find(c=>c.id===catId); if(!c) return;
+  const sell=c.items.reduce((s,i)=>s+(parseFloat(i.sa)||0),0);
+  const cost=c.items.reduce((s,i)=>s+(parseFloat(i.ca)||0),0);
+  const el=document.getElementById(`sub_${catId}`);
+  if(el) el.innerHTML=
+    `<td colspan="5" class="sub-lbl">【${esc(c.name)}】小計</td>`+
+    `<td class="sub-val">${fmtY(cost)}</td>`+
+    `<td style="display:none"></td>`+
+    `<td style="display:none"></td>`+
+    `<td class="sub-val" style="color:#1a5fa0">${fmtY(sell)}</td>`+
+    `<td class="sub-val" style="color:#27ae60;font-size:10px">${fmtY(sell-cost)}</td><td></td>`;
+}
+function recalc(){
+  let cost=0,sell=0;
+  S.cats.forEach(c=>c.items.forEach(it=>{ cost+=parseFloat(it.ca)||0; sell+=parseFloat(it.sa)||0; }));
+  const tr=parseFloat(document.getElementById('taxRate').value)||10;
+  const tax=Math.round(sell*tr/100);
+  const grand=sell+tax;
+  const prof=sell-cost;
+  const pr=sell>0?prof/sell*100:0;
+  g('t-cost',fmtY(cost)); g('t-sell',fmtY(sell)); g('t-tax',fmtY(tax));
+  g('t-grand',fmtY(grand)); g('t-profit',fmtY(prof)); g('t-prate',pr.toFixed(1)+'%');
+  g('t-taxr',tr);
+  // ステータスバー更新
+  g('sb-cost',fmtY(cost)); g('sb-profit',fmtY(prof)); g('sb-prate',pr.toFixed(2)+'%');
+  g('sb-sell',fmtY(sell)); g('sb-tax',fmtY(tax)); g('sb-grand',fmtY(grand));
+}
+
+// ─────────────────────────────────────────
+// RENDER
+// ─────────────────────────────────────────
+function render(){
+  const tbody=document.getElementById('gridBody');
+  tbody.innerHTML='';
+  if(!S.cats.length){
+    tbody.innerHTML='<tr class="empty-row"><td colspan="11" style="text-align:center;padding:60px;color:#aaa">工種を追加してください（左上「＋ 工種追加」ボタン）</td></tr>';
+    recalc(); return;
+  }
+  let globalNo=1;
+  S.cats.forEach((cat,ci)=>{
+    // --- 工種ヘッダー行 ---
+    const catRow=document.createElement('tr');
+    catRow.className='row-cat'; catRow.dataset.catId=cat.id; catRow.draggable=true;
+    catRow.innerHTML=`<td colspan="11">
+      <div class="cat-cell">
+        <span class="drag-h" title="ドラッグして並べ替え">⠿</span>
+        <div class="mv-btns">
+          <button class="mv-btn" onclick="moveCat(${cat.id},-1)">▲</button>
+          <button class="mv-btn" onclick="moveCat(${cat.id}, 1)">▼</button>
+        </div>
+        <span class="cat-num">${ci+1}</span>
+        <input class="cat-name-inp" type="text" value="${esc(cat.name)}" placeholder="工種名"
+          oninput="setCatName(${cat.id},this.value)">
+        <div class="cat-btns">
+          <button class="cat-btn" onclick="addItem(${cat.id})">＋ 行追加</button>
+          <button class="cat-btn cat-btn-red" onclick="removeCat(${cat.id})">削除</button>
+        </div>
+      </div>
+    </td>`;
+    tbody.appendChild(catRow);
+
+    // --- 明細行 ---
+    if(cat.items.length===0){
+      const emptyRow=document.createElement('tr');
+      emptyRow.className='row-item';
+      emptyRow.innerHTML=`<td colspan="11" style="text-align:center;padding:10px;color:#bbb;font-size:11px">
+        （明細なし）<button style="margin-left:8px;background:none;border:1px solid #ccc;border-radius:3px;cursor:pointer;padding:2px 8px;font-size:10px;color:#888" onclick="addItem(${cat.id})">＋ 追加</button>
+      </td>`;
+      tbody.appendChild(emptyRow);
+    } else {
+      cat.items.forEach(it=>{
+        const gp=(parseFloat(it.sa)||0)-(parseFloat(it.ca)||0);
+        const gpRate=(it.sa>0?gp/it.sa*100:0).toFixed(1);
+        const gpColor=gp>=0?'#27ae60':'#c0392b';
+        const r=document.createElement('tr');
+        r.className='row-item'; r.id=`row_${cat.id}_${it.id}`; r.dataset.cat=cat.id;
+        r.innerHTML=`
+          <td class="td-no">${globalNo++}</td>
+          <td><input class="td-inp" type="text" value="${esc(it.desc)}" placeholder="品名・内容"
+            onchange="onText(${cat.id},${it.id},'desc',this.value)"></td>
+          <td><input class="td-inp" type="text" value="${esc(it.spec)}" placeholder="仕様・規格"
+            onchange="onText(${cat.id},${it.id},'spec',this.value)"></td>
+          <td><select class="td-unit-sel" onchange="onText(${cat.id},${it.id},'unit',this.value)">
+            ${S.units.map(u=>`<option value="${esc(u)}"${it.unit===u?' selected':''}>${esc(u)}</option>`).join('')}
+          </select></td>
+          <td><input class="td-num-inp" type="number" value="${fmtN(it.qty)}" step="0.01" min="0"
+            onchange="onNum(${cat.id},${it.id},'qty',this.value)"></td>
+          <td class="td-cost"><input class="td-cost-inp" id="cp_${cat.id}_${it.id}" type="number" value="${it.cp||''}" step="1" min="0" placeholder="0"
+            onchange="onNum(${cat.id},${it.id},'cp',this.value)"></td>
+          <td class="td-cost" style="display:none"><input class="td-cost-inp" id="ca_${cat.id}_${it.id}" type="number" value="${it.ca||''}" step="1" min="0" placeholder="0"
+            onchange="onNum(${cat.id},${it.id},'ca',this.value)"></td>
+          <td class="td-sell" style="display:none"><input class="td-sell-inp" id="sp_${cat.id}_${it.id}" type="number" value="${it.sp||''}" step="1" min="0" placeholder="0"
+            onchange="onNum(${cat.id},${it.id},'sp',this.value)"></td>
+          <td class="td-sell"><input class="td-sell-inp" id="sa_${cat.id}_${it.id}" type="number" value="${it.sa||''}" step="1" min="0" placeholder="0"
+            onchange="onNum(${cat.id},${it.id},'sa',this.value)"></td>
+          <td style="text-align:center;font-size:10px;font-weight:bold;padding:2px 3px;background:#f0fff4">
+            <span id="gp_${cat.id}_${it.id}" style="color:${gpColor}">${gpRate}%</span>
+          </td>
+          <td style="text-align:center">
+            <button class="td-del-btn" onclick="removeItem(${cat.id},${it.id})" title="削除">✕</button>
+          </td>`;
+        tbody.appendChild(r);
+      });
+    }
+
+    // --- 工種小計行 ---
+    const sell=cat.items.reduce((s,i)=>s+(parseFloat(i.sa)||0),0);
+    const cost2=cat.items.reduce((s,i)=>s+(parseFloat(i.ca)||0),0);
+    const subRow=document.createElement('tr');
+    subRow.className='row-sub'; subRow.id=`subrow_${cat.id}`;
+    const subTd=document.createElement('td');
+    subTd.colSpan=11;
+    subTd.innerHTML=`<table style="width:100%;border-collapse:collapse"><tr id="sub_${cat.id}">
+      <td colspan="5" class="sub-lbl">【${esc(cat.name)}】小計</td>
+      <td class="sub-val">${fmtY(cost2)}</td>
+      <td style="display:none"></td>
+      <td style="display:none"></td>
+      <td class="sub-val" style="color:#1a5fa0">${fmtY(sell)}</td>
+      <td class="sub-val" style="color:#27ae60;font-size:10px">${fmtY(sell-cost2)}</td>
+      <td style="width:60px"></td>
+    </tr></table>`;
+    subRow.appendChild(subTd);
+    tbody.appendChild(subRow);
+  });
+
+  // --- 合計行 ---
+  let totalSell=0, totalCost=0;
+  S.cats.forEach(c=>c.items.forEach(i=>{ totalSell+=parseFloat(i.sa)||0; totalCost+=parseFloat(i.ca)||0; }));
+  const tr=parseFloat(document.getElementById('taxRate').value)||10;
+  const tax=Math.round(totalSell*tr/100);
+  const grand=totalSell+tax;
+  const totalProf=totalSell-totalCost;
+
+  const taxRow=document.createElement('tr'); taxRow.className='row-tax';
+  taxRow.innerHTML=`<td colspan="5" style="text-align:right;padding:5px 8px;color:#555">合　計</td>
+    <td style="text-align:right;padding:5px 10px;font-weight:500">${fmtY(totalCost)}</td>
+    <td style="display:none"></td>
+    <td style="display:none"></td>
+    <td style="text-align:right;padding:5px 10px;font-weight:600;color:#1a5fa0">${fmtY(totalSell)}</td>
+    <td style="text-align:right;padding:5px 6px;font-weight:600;color:#27ae60;font-size:11px">${fmtY(totalProf)}</td>
+    <td></td>`;
+  tbody.appendChild(taxRow);
+
+  const taxRow2=document.createElement('tr'); taxRow2.className='row-tax';
+  taxRow2.innerHTML=`<td colspan="5" style="text-align:right;padding:5px 8px;color:#666">消費税（${tr}%）</td>
+    <td colspan="5" style="text-align:right;padding:5px 10px;color:#555">${fmtY(tax)}</td><td></td>`;
+  tbody.appendChild(taxRow2);
+
+  const grandRow=document.createElement('tr'); grandRow.className='row-grand';
+  grandRow.innerHTML=`<td colspan="5" style="text-align:right;padding:8px">御見積金額（税込）</td>
+    <td colspan="5" class="val" style="text-align:right;padding:8px 12px;font-size:16px">${fmtY(grand)}</td><td></td>`;
+  tbody.appendChild(grandRow);
+
+  initDrag(); recalc();
+}
+
+// ─────────────────────────────────────────
+// DRAG & DROP
+// ─────────────────────────────────────────
+function initDrag(){
+  document.querySelectorAll('tr.row-cat').forEach(row=>{
+    row.addEventListener('dragstart',e=>{ _dragSrc=parseInt(row.dataset.catId); row.style.opacity='.45'; });
+    row.addEventListener('dragend',()=>{ row.style.opacity='1'; document.querySelectorAll('tr.row-cat').forEach(r=>r.classList.remove('drag-over')); });
+    row.addEventListener('dragover',e=>{ e.preventDefault(); row.classList.add('drag-over'); });
+    row.addEventListener('dragleave',()=>row.classList.remove('drag-over'));
+    row.addEventListener('drop',e=>{
+      e.preventDefault(); row.classList.remove('drag-over');
+      const tgt=parseInt(row.dataset.catId);
+      if(_dragSrc&&_dragSrc!==tgt){
+        const si=S.cats.findIndex(c=>c.id===_dragSrc), ti=S.cats.findIndex(c=>c.id===tgt);
+        if(si>=0&&ti>=0){ const [m]=S.cats.splice(si,1); S.cats.splice(ti,0,m); render(); sched(); }
+      } _dragSrc=null;
+    });
+  });
+}
+
+// ─────────────────────────────────────────
+// PRINT
+// ─────────────────────────────────────────
+function showPreview(){
+  saveData();
+  const html=buildPrint();
+  document.getElementById('pvContent').innerHTML=html;
+  document.getElementById('printArea').innerHTML=html;
+  document.getElementById('previewOverlay').classList.add('open');
+}
+function closePreview(){ document.getElementById('previewOverlay').classList.remove('open'); }
+
+function buildPrint(){
+  syncPj(); syncCfg();
+  const p=S.pj, co=S.co;
+  const tr=S.cfg.taxRate||10;
+
+  let totalSell=0;
+  S.cats.forEach(c=>c.items.forEach(i=>{ totalSell+=parseFloat(i.sa)||0; }));
+  const tax=Math.round(totalSell*tr/100);
+  const grand=totalSell+tax;
+
+  // 令和日付
+  const today=new Date();
+  const ry=today.getFullYear()-2018;
+  const rm=today.getMonth()+1;
+  const rd=today.getDate();
+  const dateStr=`令和　${ry}　年　${rm}　月　${rd}　日`;
+
+  // 工種アルファベット prefix (A., B., ... Z., AA., ...)
+  const ALP='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const pfx=i=>i<26?ALP[i]+'.':(ALP[Math.floor(i/26)-1]+ALP[i%26]+'.');
+
+  // カンマ区切り数値（¥なし）
+  const nf=n=>{const v=Math.round(parseFloat(n)||0); return v?v.toLocaleString('ja-JP'):'';}
+  const nf0=n=>Math.round(parseFloat(n)||0).toLocaleString('ja-JP');
+
+  /* ===== 共通テーブルヘッダー ===== */
+  const tblHead=`<tr>
+    <th style="min-width:155px;text-align:left">名　　　　　称</th>
+    <th style="min-width:90px;text-align:left">規　　　格</th>
+    <th style="width:32px">単位</th>
+    <th style="width:46px">数　量</th>
+    <th style="width:68px">単　価</th>
+    <th style="width:78px">金　　額</th>
+    <th style="width:52px">備　考</th>
+  </tr>`;
+
+  /* ===== Page 1: 御見積書 表紙 ===== */
+  const cover=`
+  <div class="p-page">
+    <div class="cv-wrap">
+      <div class="ph">
+        <div class="ph-no">No.</div>
+        <div class="ph-title"><span>御　見　積　書</span></div>
+        <div class="ph-page">Page.　1</div>
+      </div>
+      <div class="cv-client-row">
+        <div class="cv-client">${esc(p.customerName)||'　'}　様</div>
+        <div class="cv-date">${dateStr}</div>
+      </div>
+      <div class="cv-greeting">下記のとおり御見積申し上げます。</div>
+      <div class="cv-amount-box">税込見積金額　　￥${nf0(grand)}．－</div>
+      <div class="cv-amount-sub">
+        <table><tbody>
+          <tr><td>合計金額</td><td style="padding-left:24px">￥${nf0(totalSell)}．－</td></tr>
+          <tr><td>消費税および地方消費税</td><td style="padding-left:24px">￥${nf0(tax)}．－</td></tr>
+        </tbody></table>
+      </div>
+      <div class="cv-bottom">
+        <div class="cv-proj">
+          <div>工事件名：${esc(p.projectName)||'　'}</div>
+          <div>工事場所：${esc(p.location)||'　'}</div>
+          <div>工事概要：${esc(p.summary)||'　'}</div>
+          <div>工事期間：${fmtDate(p.startDate)}　〜　${fmtDate(p.endDate)}</div>
+          <div>支払条件：${esc(p.paymentTerms)||'　'}</div>
+          <div>有効期限：見積提出日より２ヶ月間有効</div>
+        </div>
+        <div class="cv-co">
+          <div style="font-size:8pt;margin-bottom:1mm">３世代住み継げる家</div>
+          <div class="cv-co-name">${esc(co.name)||'（会社名）'}</div>
+          ${co.rep?`<div>${esc(co.rep)}</div>`:''}
+          ${co.addr?`<div>${esc(co.addr)}</div>`:'<div>　</div>'}
+          ${co.tel?`<div>TEL．${esc(co.tel)}</div>`:''}
+          ${co.fax?`<div>FAX．${esc(co.fax)}</div>`:''}
+          ${co.lic?`<div style="font-size:8pt">${esc(co.lic)}</div>`:''}
+          <div class="cv-stamp-row"><div class="cv-stamp">印</div></div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+
+  /* ===== 内訳書 ===== */
+  let sumRows='';
+  S.cats.forEach((c,i)=>{
+    const ss=c.items.reduce((a,it)=>a+(parseFloat(it.sa)||0),0);
+    sumRows+=`<tr class="${i%2===0?'pr-odd':'pr-even'}">
+      <td class="tl">${pfx(i)}&thinsp;${esc(c.name)}</td>
+      <td></td><td class="tc"></td>
+      <td class="tr">1</td>
+      <td class="tr"></td>
+      <td class="tr">${nf(ss)}</td>
+      <td></td>
+    </tr>`;
+  });
+  sumRows+=`<tr class="r-total">
+    <td colspan="4" style="text-align:center">【合　計】</td>
+    <td></td><td class="tr">${nf0(totalSell)}</td><td></td>
+  </tr>`;
+
+  const summary=`
+  <div class="p-page">
+    <div class="ph">
+      <div class="ph-no">No.</div>
+      <div class="ph-title"><span>内　訳　書</span></div>
+      <div class="ph-page">Page.　2</div>
+    </div>
+    <table class="pt"><thead>${tblHead}</thead><tbody>${sumRows}</tbody></table>
+  </div>`;
+
+  /* ===== 明細書 ===== */
+  let detRows='';
+  S.cats.forEach((c,ci)=>{
+    const catSell=c.items.reduce((a,it)=>a+(parseFloat(it.sa)||0),0);
+    // 工種ヘッダー行
+    detRows+=`<tr class="r-kou"><td colspan="7" class="tl">${pfx(ci)}&thinsp;${esc(c.name)}</td></tr>`;
+    if(c.items.length===0){
+      detRows+=`<tr class="pr-odd"><td colspan="7" style="text-align:center;color:#aaa;padding:6px">（明細なし）</td></tr>`;
+    } else {
+      c.items.forEach((it,ii)=>{
+        detRows+=`<tr class="${ii%2===0?'pr-odd':'pr-even'}">
+          <td class="tl" style="padding-left:14px">${esc(it.desc)||'　'}</td>
+          <td class="tl">${esc(it.spec)||''}</td>
+          <td class="tc">${esc(it.unit)||''}</td>
+          <td class="tr">${nf(it.qty)}</td>
+          <td class="tr">${nf(it.sp)}</td>
+          <td class="tr">${nf(it.sa)}</td>
+          <td></td>
+        </tr>`;
+      });
+    }
+    // 【合　計】行
+    detRows+=`<tr class="r-sub">
+      <td colspan="4" style="text-align:center">【合　計】</td>
+      <td></td><td class="tr">${nf0(catSell)}</td><td></td>
+    </tr>`;
+    // スペーサー行
+    detRows+=`<tr class="r-sp"><td colspan="7"></td></tr>`;
+  });
+
+  const detail=`
+  <div class="p-page">
+    <div class="ph">
+      <div class="ph-no">No.</div>
+      <div class="ph-title"><span>明　細　書</span></div>
+      <div class="ph-page">Page.　3</div>
+    </div>
+    <table class="pt"><thead>${tblHead}</thead><tbody>${detRows}</tbody></table>
+  </div>`;
+
+  return cover + summary + detail;
+}
+
+// ─────────────────────────────────────────
+// COMPANY MODAL
+// ─────────────────────────────────────────
+function openCoModal(){
+  // デフォルト補完してからモーダルに反映
+  if(!S.co) S.co={};
+  Object.keys(CO_DEFAULT).forEach(k=>{ if(!S.co[k]) S.co[k]=CO_DEFAULT[k]; });
+  ['Name','Rep','Addr','Tel','Fax','Email','Lic'].forEach(k=>{
+    const el=document.getElementById('co'+k); if(el) el.value=S.co[k.toLowerCase()]||'';
+  });
+  document.getElementById('coModal').classList.add('open');
+}
+function saveCo(){
+  S.co={
+    name:v('coName'),rep:v('coRep'),addr:v('coAddr'),
+    tel:v('coTel'),fax:v('coFax'),email:v('coEmail'),lic:v('coLic')
+  };
+  closeModal('coModal'); saveData(); toast('会社情報を保存しました');
+}
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+function v(id){ const el=document.getElementById(id); return el?el.value:''; }
+
+// ─────────────────────────────────────────
+// UTILS
+// ─────────────────────────────────────────
+function fmtDate(d){
+  if(!d) return '　';
+  const dt=new Date(d+'T00:00:00');
+  const ry=dt.getFullYear()-2018;
+  return `令和${ry}年${dt.getMonth()+1}月${dt.getDate()}日`;
+}
+function fmtY(n){ return '¥'+comma(Math.round(parseFloat(n)||0)); }
+function fmtA(n){ const v=Math.round(parseFloat(n)||0); return v?comma(v):''; }
+function comma(n){ return n.toLocaleString('ja-JP'); }
+function fmtN(n){
+  const v=parseFloat(n)||0;
+  if(Number.isInteger(v)) return String(v);
+  return parseFloat(v.toFixed(2)).toString();
+}
+function fmtP(n){
+  const v=parseFloat(n)||0; if(!v) return '';
+  const r=Math.round(v*100)/100;
+  return r.toLocaleString('ja-JP',{maximumFractionDigits:2});
+}
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function g(id,v){ const el=document.getElementById(id); if(el) el.textContent=v; }
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ─────────────────────────────────────────
+// PDF取込 モーダル
+// ─────────────────────────────────────────
+let _importData = null; // 読み込み済みJSONデータ
+
+// ─────────────────────────────────────────
+// 工種分類（PDF取込用）
+// ─────────────────────────────────────────
+const KOUSHU_ORDER_PDF = [
+  '仮設工事','解体工事','土工事','基礎工事',
+  '木工事（躯体）','木工事（造作）','屋根工事','外壁・左官工事',
+  '建具工事','断熱工事','内装工事','塗装工事',
+  '設備工事（給排水）','設備工事（電気）','設備工事（空調）',
+  '外構工事','諸経費','その他'
+];
+const KOUSHU_KW = {
+  '仮設工事':          ['足場','養生','仮囲い','仮設電気','仮設水道','現場事務所','仮設','飛散防止'],
+  '解体工事':          ['既存解体','残材処分','廃棄物処理','解体','撤去','取壊'],
+  '土工事':            ['根切','残土','埋戻し','砕石','地業','転圧','掘削','盛土'],
+  '基礎工事':          ['捨コン','捨て','基礎コンクリート','型枠','鉄筋','土間コン','ベタ基礎','布基礎','杭','地盤改良'],
+  '木工事（躯体）':    ['土台','柱','梁','合板','金物','構造材','火打','筋交い','横架材','垂木','棟木','母屋'],
+  '木工事（造作）':    ['建具枠','巾木','廻縁','棚','収納','造作','階段','手摺','窓台','鴨居','敷居'],
+  '屋根工事':          ['屋根材','ガルバ','瓦','防水シート','軒天','破風','雨樋','屋根','板金','棟換気'],
+  '外壁・左官工事':    ['サイディング','モルタル','タイル','ALC','防水','吹付','外壁','左官','シーリング'],
+  '建具工事':          ['サッシ','アルミ','玄関ドア','室内ドア','引き戸','窓','建具','ドア'],
+  '断熱工事':          ['グラスウール','吹付断熱','ウレタン','セルロース','断熱','発泡','防湿'],
+  '内装工事':          ['PB','石膏ボード','クロス','フローリング','CF','畳','内装','壁紙','LGS','軽量'],
+  '塗装工事':          ['外部塗装','内部塗装','防腐','ペンキ','塗装','ウレタン塗装'],
+  '設備工事（給排水）':['給水管','排水管','ユニットバス','洗面台','トイレ','キッチン','水廻り','給湯','浴室','UB','衛生','排水'],
+  '設備工事（電気）':  ['分電盤','配線','コンセント','スイッチ','照明器具','電灯','電気','LAN','TV','インターホン','弱電','幹線'],
+  '設備工事（空調）':  ['換気扇','エアコン','24時間換気','ダクト','空調','換気','熱交換'],
+  '外構工事':          ['アプローチ','フェンス','駐車場','土間','植栽','門扉','カーポート','外構','ブロック'],
+  '諸経費':            ['現場管理費','一般管理費','設計費','確認申請','諸費用','共通費','諸経費','経費'],
+};
+const SKIP_WORDS_PDF = ['品目','名称','単位','数量','単価','金額','No','番号','合計','小計','消費税','工種','見積'];
+
+function _parseDateJP(s){
+  let m;
+  m=s.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if(m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  m=s.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  if(m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  m=s.match(/令和(\d+)年(\d{1,2})月(\d{1,2})日/);
+  if(m) return `${2018+parseInt(m[1])}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  return '';
+}
+
+function _extractPjInfo(lines){
+  const pj={customerName:'',customerAddress:'',projectName:'',location:'',summary:'',startDate:'',endDate:'',paymentTerms:''};
+  for(const line of lines.slice(0,50)){
+    const t=line.trim();
+    let m;
+    if(!pj.customerName && (m=t.match(/(御施主|施主|顧客|宛名|お客様)[^\S\r\n]*[：:]\s*(.+)/)))
+      pj.customerName=m[2].trim();
+    if(!pj.projectName  && (m=t.match(/(工事名|物件名|件名)[^\S\r\n]*[：:]\s*(.+)/)))
+      pj.projectName=m[2].trim();
+    if(!pj.location     && (m=t.match(/(工事場所|現場|所在地)[^\S\r\n]*[：:]\s*(.+)/)))
+      pj.location=m[2].trim();
+    if(!pj.summary      && (m=t.match(/(概要|構造|規模|工事概要)[^\S\r\n]*[：:]\s*(.+)/)))
+      pj.summary=m[2].trim();
+    if(!pj.startDate    && (m=t.match(/(着工|工期開始)[^\S\r\n]*[：:]\s*(.+)/)))
+      pj.startDate=_parseDateJP(m[2].trim());
+    if(!pj.endDate      && (m=t.match(/(竣工|完工|引渡|工期終了)[^\S\r\n]*[：:]\s*(.+)/)))
+      pj.endDate=_parseDateJP(m[2].trim());
+    if(!pj.paymentTerms && (m=t.match(/(支払|お支払)[^\S\r\n]*[：:]\s*(.+)/)))
+      pj.paymentTerms=m[2].trim();
+  }
+  return pj;
+}
+
+function _classifyKoushu(text){
+  for(const [k,kws] of Object.entries(KOUSHU_KW)){
+    for(const kw of kws){ if(text.includes(kw)) return k; }
+  }
+  return 'その他';
+}
+function _toNum(s, def=0){
+  const c=String(s||'').replace(/[^\d.\-]/g,'');
+  return c ? (parseFloat(c)||def) : def;
+}
+function _parsePdfLine(parts){
+  if(!parts||parts.length<2) return null;
+  const name=parts[0];
+  if(!name||name.length<2) return null;
+  // 品名そのものがスキップワードなら除外
+  if(SKIP_WORDS_PDF.some(w=>name.trim()===w)) return null;
+  // parts[1]以降から正の数値をすべて抽出
+  const nums=parts.slice(1).map(p=>_toNum(p,NaN)).filter(n=>!isNaN(n)&&n>0);
+  if(nums.length===0) return null;
+  const sa=nums[nums.length-1];   // 末尾の数値＝金額
+  if(sa<100) return null;          // 100未満は金額行ではない
+  const sp=nums.length>=2?nums[nums.length-2]:0;
+  let qty=1;
+  if(nums.length>=3){ const q=nums[0]; if(q>0&&q<10000) qty=q; }
+  // 2番目の要素が非数値ならspec
+  const spec=(parts.length>=3&&isNaN(_toNum(parts[1],NaN)))?parts[1]:'';
+  return {desc:name, spec, unit:'式', qty, cp:0, ca:0, sp, sa};
+}
+function _parsePdfLines(lines){
+  const pj=_extractPjInfo(lines);
+  const groupMap={};
+  KOUSHU_ORDER_PDF.forEach(k=>groupMap[k]=[]);
+  const errors=[];
+  for(const raw of lines){
+    const line=raw.trim();
+    if(!line||line.length<2||!/\d/.test(line)) continue;
+    // まず2スペース区切り、足りなければ1スペース区切りも試す
+    let parts=line.split(/\s{2,}|\t/).map(s=>s.trim()).filter(Boolean);
+    if(parts.length<2) parts=line.split(/\s+/).map(s=>s.trim()).filter(Boolean);
+    const item=_parsePdfLine(parts);
+    if(!item) continue;
+    const k=_classifyKoushu(item.desc+' '+item.spec);
+    groupMap[k].push(item);
+  }
+  const cats=KOUSHU_ORDER_PDF.map(k=>({name:k,items:groupMap[k]})).filter(c=>c.items.length>0);
+  return {cats,errors,pj};
+}
+
+// ─────────────────────────────────────────
+// PDF 取込モーダル
+// ─────────────────────────────────────────
+function openPdfImportModal(){
+  _importData = null;
+  document.getElementById('importPreview').style.display='none';
+  document.getElementById('importExecBtn').style.display='none';
+  document.getElementById('pdfFileInput').value='';
+  const dz=document.getElementById('pdfDropZone');
+  dz.style.background='#fafcff';
+  dz.style.borderColor='#aab8cc';
+  dz.innerHTML=
+    '<div style="font-size:40px">📄</div>'+
+    '<div style="margin-top:10px;font-size:14px;font-weight:bold;color:#2255a4">PDFをここにドラッグ＆ドロップ</div>'+
+    '<div style="font-size:11px;color:#aaa;margin-top:6px">またはクリックしてファイルを選択</div>'+
+    '<div style="font-size:10px;color:#ccc;margin-top:4px">.pdf ファイルに対応</div>';
+  openModal('pdfImportModal');
+}
+
+function onPdfDrop(e){
+  e.preventDefault();
+  const dz=document.getElementById('pdfDropZone');
+  dz.style.background='#fafcff'; dz.style.borderColor='#aab8cc';
+  const file=e.dataTransfer.files[0];
+  if(file) loadPdfFile(file);
+}
+function onPdfFileSelect(input){
+  const file=input.files[0];
+  if(file) loadPdfFile(file);
+}
+
+async function loadPdfFile(file){
+  if(!file.name.toLowerCase().endsWith('.pdf')){
+    alert('PDFファイル（.pdf）を選択してください。');
+    return;
+  }
+  const dz=document.getElementById('pdfDropZone');
+  dz.innerHTML='<div style="font-size:32px">⏳</div><div style="margin-top:10px;font-size:13px">PDF読み込み中...</div>';
+
+  try{
+    pdfjsLib.GlobalWorkerOptions.workerSrc=
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const buf=await file.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+    const allLines=[];
+    let totalTextItems=0;
+
+    for(let p=1;p<=pdf.numPages;p++){
+      const page=await pdf.getPage(p);
+      const content=await page.getTextContent();
+      totalTextItems+=content.items.length;
+      const yMap={};
+      for(const item of content.items){
+        const y=Math.round(item.transform[5]);
+        if(!yMap[y]) yMap[y]=[];
+        yMap[y].push({x:item.transform[4], t:item.str});
+      }
+      Object.keys(yMap).sort((a,b)=>b-a).forEach(y=>{
+        const line=yMap[y].sort((a,b)=>a.x-b.x).map(i=>i.t).join('  ').trim();
+        if(line) allLines.push(line);
+      });
+    }
+
+    // テキストが0件 = スキャンPDF（画像）
+    if(totalTextItems===0){
+      dz.innerHTML=
+        '<div style="font-size:32px">🖼️</div>'+
+        '<div style="margin-top:10px;font-size:13px;color:#c0392b;font-weight:bold">スキャンPDF（画像）のため読み取りできません</div>'+
+        '<div style="margin-top:6px;font-size:11px;color:#888">Wordや積算ソフトから書き出したPDFをお使いください</div>';
+      return;
+    }
+
+    const {cats,errors,pj}=_parsePdfLines(allLines);
+    if(cats.length===0){
+      const preview=allLines.slice(0,30).map((l,i)=>
+        `<div style="padding:1px 0;border-bottom:1px solid #eee;font-size:9px"><span style="color:#bbb;margin-right:5px">${i+1}</span>${esc(l)}</div>`
+      ).join('');
+      dz.innerHTML=
+        '<div style="font-size:24px">⚠️</div>'+
+        '<div style="font-size:12px;color:#c0392b;margin:6px 0">明細データを検出できませんでした</div>'+
+        '<div style="text-align:left;background:#f7f7f7;border-radius:4px;padding:8px;max-height:200px;overflow-y:auto;font-family:monospace">'+
+        '<div style="font-size:10px;color:#888;margin-bottom:4px">📄 PDFから読み取ったテキスト（先頭30行）</div>'+
+        preview+'</div>'+
+        '<div style="font-size:10px;color:#aaa;margin-top:6px">上のテキストを担当者にお知らせください</div>';
+      return;
+    }
+    _importData={cats,errors,pj,cfg:{taxRate:10,markupRate:0}};
+    dz.innerHTML=
+      '<div style="font-size:32px">✅</div>'+
+      `<div style="margin-top:8px;font-size:12px;color:#27ae60"><b>${esc(file.name)}</b><br>読み込み完了</div>`;
+    renderImportPreview(_importData);
+
+  }catch(err){
+    dz.innerHTML=
+      '<div style="font-size:32px;color:#c0392b">❌</div>'+
+      `<div style="margin-top:8px;font-size:12px;color:#c0392b">読み込みエラー：${esc(err.message)}</div>`;
+  }
+}
+
+function renderImportPreview(data){
+  const cats  = data.cats  || [];
+  const errors = data.errors || [];
+
+  // サマリー
+  const totalItems = cats.reduce((s,c)=>(s+(c.items||[]).length), 0);
+  const totalSa    = cats.reduce((s,c)=>(c.items||[]).reduce((ss,i)=>ss+(i.sa||0),s), 0);
+  const pjInfo = data.pj
+    ? [
+        data.pj.customerName ? `<b>顧客名：</b>${esc(data.pj.customerName)}` : '',
+        data.pj.projectName  ? `<b>工事名：</b>${esc(data.pj.projectName)}`  : '',
+        data.pj.startDate    ? `<b>着工：</b>${esc(data.pj.startDate)}`      : '',
+        data.pj.endDate      ? `<b>竣工：</b>${esc(data.pj.endDate)}`        : '',
+      ].filter(Boolean).join('　') : '';
+  document.getElementById('importSummary').innerHTML =
+    `<b>工種数：</b>${cats.length}種　<b>明細行：</b>${totalItems}行　<b>売価合計：</b>¥${totalSa.toLocaleString()}`
+    + (pjInfo ? `<br><span style="color:#2255a4;margin-top:4px;display:inline-block">${pjInfo}</span>` : '');
+
+  // エラー表示
+  const errDiv  = document.getElementById('importErrors');
+  const errList = document.getElementById('importErrorList');
+  if(errors.length > 0){
+    errDiv.style.display='block';
+    errList.innerHTML = errors.map(e=>
+      `<div style="padding:3px 0;border-bottom:1px solid #f0d090">
+        <b>${esc(e.line)}</b> → ${esc(e.reason)}
+        ${e.raw ? `<span style="color:#999"> ／ ${esc(e.raw.desc)} ${e.raw.sa?'¥'+e.raw.sa.toLocaleString():''}` : ''}
+       </div>`
+    ).join('');
+  } else {
+    errDiv.style.display='none';
+  }
+
+  // プレビューテーブル
+  const tbody = document.getElementById('importPreviewBody');
+  tbody.innerHTML = '';
+  let rowIdx = 0;
+  cats.forEach(cat => {
+    // 工種ヘッダー行
+    const htr = document.createElement('tr');
+    htr.style.cssText = 'background:#1a6e3a;color:#fff;font-weight:bold';
+    htr.innerHTML = `<td colspan="5" style="padding:4px 8px;font-size:11px">▶ ${esc(cat.name)}</td>`;
+    tbody.appendChild(htr);
+    // 明細行
+    (cat.items||[]).forEach(it => {
+      rowIdx++;
+      const tr = document.createElement('tr');
+      tr.style.background = rowIdx%2===0?'#f5f8ff':'#fff';
+      tr.innerHTML =
+        `<td style="padding:3px 8px;color:#4a5a6a;font-size:10px"></td>` +
+        `<td style="padding:3px 6px;font-size:11px">${esc(it.desc)}${it.spec?'<span style="color:#aaa"> '+esc(it.spec)+'</span>':''}</td>` +
+        `<td style="padding:3px 6px;text-align:right;font-size:11px">${it.qty} ${esc(it.unit||'')}</td>` +
+        `<td style="padding:3px 6px;text-align:right;font-size:11px">${it.cp?'¥'+it.cp.toLocaleString():'-'}</td>` +
+        `<td style="padding:3px 6px;text-align:right;font-size:11px;font-weight:500">¥${(it.sa||0).toLocaleString()}</td>`;
+      tbody.appendChild(tr);
+    });
+  });
+
+  document.getElementById('importPreview').style.display='block';
+  document.getElementById('importExecBtn').style.display='';
+}
+
+function execImport(){
+  if(!_importData){ alert('データが読み込まれていません'); return; }
+
+  const doPjInfo  = document.getElementById('importPjInfo').checked;
+  const cats = _importData.cats || [];
+
+  if(cats.length === 0){ alert('インポートするデータがありません'); return; }
+
+  // 案件情報インポート
+  if(doPjInfo && _importData.pj){
+    const pj = _importData.pj;
+    ['customerName','customerAddress','projectName','location',
+     'summary','startDate','endDate','paymentTerms'].forEach(k=>{
+      if(pj[k]){ S.pj[k] = pj[k]; }
+    });
+    // 画面フィールドへ反映
+    ['customerName','customerAddress','projectName','location',
+     'summary','startDate','endDate','paymentTerms'].forEach(k=>{
+      const el = document.getElementById(k);
+      if(el && S.pj[k]) el.value = S.pj[k];
+    });
+  }
+
+  // cfg（税率）
+  if(_importData.cfg){
+    if(_importData.cfg.taxRate != null) S.cfg.taxRate = _importData.cfg.taxRate;
+  }
+
+  // 既存データに追記（置換しない）
+
+  cats.forEach(cat => {
+    // 同名工種があればそこへ追記
+    let existing = S.cats.find(c=>c.name===cat.name);
+    if(!existing){
+      existing = { id: _cid++, name: cat.name, items: [] };
+      S.cats.push(existing);
+    }
+    (cat.items||[]).forEach(it=>{
+      existing.items.push({
+        id:   _iid++,
+        desc: it.desc || '',
+        spec: it.spec || '',
+        unit: it.unit || '式',
+        qty:  parseFloat(it.qty) || 1,
+        cp:   parseFloat(it.cp)  || 0,
+        ca:   parseFloat(it.ca)  || 0,
+        sp:   parseFloat(it.sp)  || 0,
+        sa:   parseFloat(it.sa)  || 0
+      });
+    });
+  });
+
+  closeModal('pdfImportModal');
+  render(); recalc(); saveData();
+
+  const totalItems = cats.reduce((s,c)=>(s+(c.items||[]).length), 0);
+  const errCount   = (_importData.errors||[]).length;
+  toast(`✅ ${cats.length}工種 ${totalItems}行をインポートしました${errCount?` ／ ⚠️不明${errCount}件`:''}`)
+
+  // エラーがあれば別途アラート
+  if(errCount > 0){
+    const errLines = (_importData.errors||[]).map(e=>`・${e.line}`).join('\n');
+    setTimeout(()=>{
+      alert(`⚠️ 以下 ${errCount} 件は工種が判定できませんでした。\n手動で工種を確認してください。\n\n${errLines}`);
+    }, 400);
+  }
+}
+</script>
+</body>
+</html>
